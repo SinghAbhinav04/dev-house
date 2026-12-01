@@ -75,6 +75,20 @@ entries read on demand. What goes into a prompt is scored against the job — a
 coder gets interfaces and gotchas, a reviewer gets decisions — and a resumed
 turn is sent only what it has not already been told.
 
+**They work from verified context.** With
+[OmniMemory](https://github.com/SinghAbhinav04/Omni-Memory) installed and built
+in the project (`pip install omni-memory-agent`, then `omni-memory build`),
+every member turn also gets the few git-anchored facts relevant to it, picked
+by OmniMemory's ranker against the slot, the phase, the brief and the files it
+names, typically about 5 facts and 400 tokens. Facts are cited by id and
+flagged `⚠STALE` when the code they describe has moved. It runs in both
+directions: what members record in team memory is written back to OmniMemory,
+anchored to its files, so the next run starts from it. Pipeline Controls shows
+whether a project has the layer (**Context Layer**) and opens its memory map.
+No OmniMemory means team memory only, and nothing else changes. Set
+`OMNI_MEMORY_BIN` if the CLI is not on `PATH`, or `DEVHOUSE_OMNI_MEMORY=off` to
+disable it.
+
 **You choose who runs.** A slot with nobody in it is skipped. Building a
 frontend and don't want the tester? Switch the slot off and code review and
 testing drop out of the run:
@@ -222,7 +236,7 @@ you point this at anything you care about.
 
 ```
 src/lib/cli/       the engine adapters, decoders, tool vocabularies, gates
-src/lib/team/      roster, slots, capabilities, memory, token accounting
+src/lib/team/      roster, slots, capabilities, memory (+ OmniMemory bridge), token accounting
 src/app/api/       chat, run control, SSE state stream, team management
 pipeline/          the orchestrator, the runner, the gate scripts
 templates/roles/   starter roles offered when creating a member

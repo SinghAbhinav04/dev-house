@@ -14,6 +14,7 @@ import { getExecutionPathStatus, getSupervisorRecommendation, getSupervisorUpdat
 import { usePipelineState, type AgentId, type AppMode, type IsolationPolicy, type PermissionMode, type RunGoal, type SecurityMode } from '@/lib/use-pipeline';
 import { slotNames } from '@/lib/team/slot-names';
 import { useTeam } from '@/lib/use-team';
+import { ContextLayer } from '@/components/shared/ContextLayer';
 import { MODEL_ALIASES, SLOT_LABELS } from '@/lib/team/types';
 
 const PHASE_LABELS: Record<string, string> = {
@@ -698,6 +699,8 @@ export default function PipelinePage() {
         </div>
       </div>
 
+      <ContextLayer projectDir={state.projectDir} variant="terminal" />
+
       <div className="rounded-xl border border-[rgba(244,236,226,0.08)] bg-[#262019]/60 p-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -1094,6 +1097,7 @@ export default function PipelinePage() {
                 </div>
               </div>
             )}
+            {isPipeline && <ContextLayer projectDir={state.projectDir} />}
             {isPipeline && (
               <div className="mt-3">
                 <div className="mb-1 text-[10px] uppercase tracking-wider text-ink-faint">Supervisor Goal</div>
