@@ -71,6 +71,13 @@ import {
   ingestInbox,
   shouldSendMemoryDelta,
 } from '../src/lib/team/memory.ts';
+import {
+  filesNamedIn,
+  mirrorToOmni,
+  omniContext,
+  omniQueryFor,
+  prepareOmni,
+} from '../src/lib/team/omni-memory.ts';
 import { writeJsonAtomic } from '../src/lib/atomic-write.ts';
 import type { AgentEvent, ResultEvent } from '../src/lib/cli/decoder.ts';
 import { findCli, resolveCli } from '../src/lib/cli/registry.ts';
@@ -269,6 +276,15 @@ function absorbMemoryInbox(who: string): void {
 
     for (const entry of result.added) {
       emit('system', state.currentPhase, 'status', `${who} recorded [${entry.id}] ${entry.kind}: ${entry.claim}`);
+      // Write back to the context layer: anchored to its files, so from the next
+      // turn on it is ranked, staleness-checked project memory, not just a line
+      // in this run's index.
+      try {
+        const omniId = mirrorToOmni(projectDir, entry);
+        if (omniId) {
+          emit('system', state.currentPhase, 'status', `OmniMemory ← [${entry.id}] saved as [${omniId}]${entry.files.length ? ` · anchored to ${entry.files.join(', ')}` : ''}`);
+        }
+      } catch {}
     }
     if (result.archived > 0) {
       emit('system', state.currentPhase, 'status', `Archived ${result.archived} older memory line(s) to keep the index small.`);
@@ -301,6 +317,9 @@ function absorbMemoryInbox(who: string): void {
  * in the log, just a member that has forgotten what the team knows. So the CLI
  * is asked rather than assumed.
  */
+/** The context-layer status line goes into the run log once, on the first turn. */
+let omniAnnounced = false;
+
 function attachMemory(
   slot: SlotId,
   agent: string,
@@ -322,7 +341,30 @@ function attachMemory(
       ? [...alreadySent, ...selection.ids]
       : selection.ids;
 
-    return selection.block ? `${prompt}\n\n${selection.block}` : prompt;
+    let out = selection.block ? `${prompt}\n\n${selection.block}` : prompt;
+
+    // The verified context layer: OmniMemory picks the few git-anchored facts
+    // relevant to THIS turn (slot + phase + brief + files it names). Same
+    // delta rule as the team block — tracked under its own key so the two
+    // id spaces never mix.
+    if (!omniAnnounced) {
+      omniAnnounced = true;
+      emit('system', state.currentPhase, 'status', prepareOmni(projectDir).summary);
+    }
+    const omniKey = `omni:${agent}`;
+    const omniSent = carriesHistory ? state.runtime.memoryInjected[omniKey] ?? [] : [];
+    const omni = omniContext(projectDir, {
+      query: omniQueryFor(slot, state.currentPhase, prompt),
+      files: filesNamedIn(prompt),
+      exclude: omniSent,
+    });
+    if (omni.block) {
+      state.runtime.memoryInjected[omniKey] = [...omniSent, ...omni.ids];
+      out = `${out}\n\n${omni.block}`;
+      emit('system', state.currentPhase, 'status', `OmniMemory → ${agent}: ${omni.ids.length} verified fact(s), ~${Math.ceil(omni.block.length / 4)} tokens [${omni.ids.join(', ')}]`);
+    }
+
+    return out;
   } catch {
     // Memory is an optimisation, never a reason to fail a turn.
     return prompt;
